@@ -93,6 +93,19 @@ const buildResponse = (statusCode, body) => ({
   body: JSON.stringify(body)
 });
 
+/**
+ * Escapes HTML special characters for safe email rendering.
+ *
+ * @param {string} value - Raw user-supplied string.
+ * @returns {string} Escaped string.
+ */
+const escapeHtml = (value) => String(value)
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&#39;');
+
 
 /* =========================================================================
    LAMBDA HANDLER
@@ -192,39 +205,40 @@ exports.handler = async (event) => {
   });
 
   // --- 6. Auto-Reply Email (To Visitor) ---
+  const cleanName = name.trim().replace(/[\r\n]+/g, ' ');
+  const safeName = escapeHtml(cleanName);
+  const autoReplyText = [
+    `Hi ${cleanName},`,
+    '',
+    'Thank you for reaching out through my portfolio. I have received your message and will review it shortly.',
+    '',
+    'I typically respond within 1 to 2 business days. If your inquiry is time-sensitive, feel free to reply directly to this email or connect with me on LinkedIn.',
+    '',
+    'Best regards,',
+    'Shubham Mate',
+    'DevOps & Cloud Engineer',
+    'https://shubhammate.com | https://www.linkedin.com/in/shubham-mate'
+  ].join('\n');
+
   const autoReplyPayload = JSON.stringify({
     sender: { name: 'Shubham Mate', email: 'contact@shubhammate.com' },
-    to: [{ email: email, name: name }],
+    to: [{ email: email, name: cleanName }],
     replyTo: { email: 'contact@shubhammate.com', name: 'Shubham Mate' },
-    subject: `✅ Got your message, ${name} — I'll be in touch soon!`,
+    subject: `Thanks for getting in touch, ${cleanName}`,
+    textContent: autoReplyText,
     htmlContent: `
-      <div style="font-family: 'Segoe UI', Arial, sans-serif; background-color: #0f1117; padding: 20px;">
-        <div style="max-width: 560px; margin: 0 auto; background-color: #1a1d27; border-radius: 12px; border: 1px solid #2a2d3a; overflow: hidden; box-shadow: 0 8px 32px rgba(0,0,0,.4);">
-          <div style="background: linear-gradient(135deg, #0f1117, #1a1d27); padding: 32px 36px; text-align: center; border-bottom: 1px solid #2a2d3a;">
-            <h1 style="color: #3b82f6; font-family: 'Courier New', monospace; font-size: 22px; margin: 0 0 6px;">devops.sh</h1>
-            <p style="color: #6b7280; font-size: 11px; margin: 0; font-family: monospace;">// message_received.log</p>
-            <div style="font-size: 38px; margin: 14px 0 0;">✅</div>
-          </div>
-          <div style="padding: 32px 36px; text-align: center;">
-            <h2 style="color: #e2e8f0; font-size: 18px; margin: 0 0 10px;">Hey ${name}, got your message!</h2>
-            <p style="color: #6b7280; font-size: 13px; line-height: 1.7; margin: 0 0 6px;">Thanks for reaching out through my portfolio.</p>
-            <p style="color: #6b7280; font-size: 13px; line-height: 1.7; margin: 0 0 6px;">I've received your message and will personally get back to you within <strong style="color: #e2e8f0;">24–48 hours</strong>.</p>
-            <div style="display: inline-block; margin: 20px 0; background: rgba(59,130,246,.08); border: 1px solid rgba(59,130,246,.25); border-radius: 8px; padding: 14px 24px; color: #3b82f6; font-size: 13px; font-family: monospace;">$ echo "message received" → status: queued for reply</div>
-            <hr style="border: none; border-top: 1px solid #2a2d3a; margin: 24px 0;">
-            <p style="font-size: 12px; color: #6b7280;">My current stack:</p>
-            <div style="display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 16px 0;">
-              <span style="background: #0f1117; color: #6b7280; border-radius: 20px; padding: 4px 12px; font-size: 11px; font-family: monospace; border: 1px solid #2a2d3a;">AWS</span>
-              <span style="background: #0f1117; color: #6b7280; border-radius: 20px; padding: 4px 12px; font-size: 11px; font-family: monospace; border: 1px solid #2a2d3a;">Docker</span>
-              <span style="background: #0f1117; color: #6b7280; border-radius: 20px; padding: 4px 12px; font-size: 11px; font-family: monospace; border: 1px solid #2a2d3a;">Kubernetes</span>
-              <span style="background: #0f1117; color: #6b7280; border-radius: 20px; padding: 4px 12px; font-size: 11px; font-family: monospace; border: 1px solid #2a2d3a;">Terraform</span>
-              <span style="background: #0f1117; color: #6b7280; border-radius: 20px; padding: 4px 12px; font-size: 11px; font-family: monospace; border: 1px solid #2a2d3a;">CI/CD</span>
-              <span style="background: #0f1117; color: #6b7280; border-radius: 20px; padding: 4px 12px; font-size: 11px; font-family: monospace; border: 1px solid #2a2d3a;">GitHub Actions</span>
-            </div>
-          </div>
-          <div style="background: #0f1117; border-top: 1px solid #2a2d3a; padding: 18px 36px; text-align: center; font-size: 10px; color: #6b7280; font-family: monospace;">
-            Shubham Mate · DevOps & Cloud Engineer · <a href="https://shubhammate.com" style="color: #3b82f6; text-decoration: none;">shubhammate.com</a><br>
-            You're receiving this because you contacted me via my portfolio.
-          </div>
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1f2937; background-color: #ffffff; line-height: 1.6; max-width: 580px; margin: 0; padding: 24px 16px;">
+        <p style="margin: 0 0 16px; font-size: 15px;">Hi ${safeName},</p>
+        <p style="margin: 0 0 14px; font-size: 15px;">Thank you for reaching out through my portfolio. I have received your message and will review it shortly.</p>
+        <p style="margin: 0 0 20px; font-size: 15px;">I typically respond within 1 to 2 business days. If your inquiry is time-sensitive, feel free to reply directly to this email or connect with me on <a href="https://www.linkedin.com/in/shubham-mate" style="color: #2563eb; text-decoration: none;">LinkedIn</a>.</p>
+        <div style="border-top: 1px solid #e5e7eb; padding-top: 16px; margin-top: 24px; font-size: 14px; color: #374151;">
+          <p style="margin: 0; font-weight: 600; color: #111827;">Shubham Mate</p>
+          <p style="margin: 2px 0 6px; color: #4b5563;">DevOps &amp; Cloud Engineer</p>
+          <p style="margin: 0; font-size: 13px; color: #6b7280;">
+            <a href="https://shubhammate.com" style="color: #2563eb; text-decoration: none;">shubhammate.com</a>
+            &nbsp;|&nbsp;
+            <a href="https://www.linkedin.com/in/shubham-mate" style="color: #2563eb; text-decoration: none;">linkedin.com/in/shubham-mate</a>
+          </p>
         </div>
       </div>
     `
